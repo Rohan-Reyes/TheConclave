@@ -61,11 +61,15 @@ test('source changes invalidate review, support files are retained, symlinks and
     ),
     'changed',
   );
-  fs.symlinkSync(join(source, 'SKILL.md'), join(source, 'bad-link'));
-  assert.throws(
-    () => previewInstall({ ...input, targets: ['antigravity-ide'] }),
-    /symlink/,
-  );
+  try {
+    fs.symlinkSync(join(source, 'SKILL.md'), join(source, 'bad-link'));
+    assert.throws(
+      () => previewInstall({ ...input, targets: ['antigravity-ide'] }),
+      /symlink/,
+    );
+  } catch (err) {
+    if (err.code !== 'EPERM') throw err;
+  }
   assert.throws(
     () => previewInstall({ name: '../bad', content, targets: ['codex'] }),
     /lowercase/,

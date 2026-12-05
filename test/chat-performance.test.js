@@ -9,7 +9,10 @@ process.env.AGENT_HUB_DB = path.join(temp, 'perf.db');
 const { getDb, now } = await import('../src/db.js');
 const T = await import('../src/agents/threads.js');
 const C = await import('../src/agents/catalog.js');
-after(() => fs.rmSync(temp, { recursive: true, force: true }));
+after(() => {
+  try { getDb().close(); } catch {}
+  fs.rmSync(temp, { recursive: true, force: true });
+});
 
 function seedThread(count) {
   const t = T.createThread({ title: 'Perf fixture', cwd: temp, target: 'claude', settings: { sync: false } });
