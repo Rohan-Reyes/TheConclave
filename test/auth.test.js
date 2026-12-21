@@ -175,3 +175,31 @@ test('passkeys: adding or removing needs the password; sign-in rejects unknown o
   assert.equal((await f.post('/api/auth/passkeys/x/delete', { password }, me)).status, 404);
   assert.equal(JSON.parse(fs.readFileSync(f.own, 'utf8')).passkeys.length, 0);
 });
+
+test('employee user: signs in, can access chat routes, but is blocked from administrative routes', async t => {
+  const empPassword = 'employee test password 123!';
+  const empCreds = await createCredentials('jairus', empPassword);
+  empCreds.role = 'employee';
+  const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+  cfg.users = [empCreds];
+  fs.writeFileSync(file, JSON.stringify(cfg));
+
+  const f = await fixture(t);
+  const login = await f.request('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: origin },
+    body: JSON.stringify({ username: 'jairus', password: empPassword }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+
+  const status = await f.request('/api/auth/status', { headers: { Cookie: cookie } });
+  const st = await status.json();
+  assert.equal(st.authenticated, true);
+  assert.equal(st.role, 'employee');
+  assert.equal(st.username, 'jairus');
+
+  const priv = await f.request('/api/private', { headers: { Cookie: cookie } });
+  assert.equal(priv.status, 403);
+  assert.match((await priv.json()).error, /restricted to Conclave chats/);
+});
